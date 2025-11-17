@@ -1,0 +1,143 @@
+---
+title: "Predicting Employee Churn Using Regularized Logistic Regression"
+author: "Your Names (NetIDs)"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    theme: cosmo
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+library(tidyverse)
+library(caret)
+library(glmnet)
+library(pROC)
+library(plotly)
+```
+
+
+
+```{r}
+data <- readr::read_csv("data/employee_churn_dataset.csv")
+
+glimpse(data)
+summary(data)
+```
+
+
+
+```{r}
+# Remove Employee ID column (confirmed present)
+data <- data %>% select(-`Employee ID`)
+
+# Convert categorical variables to factors
+data <- data %>%
+  mutate(
+    Gender              = as.factor(Gender),
+    `Education Level`   = as.factor(`Education Level`),
+    `Marital Status`    = as.factor(`Marital Status`),
+    `Job Role`          = as.factor(`Job Role`),
+    Department          = as.factor(Department),
+    `Work Location`     = as.factor(`Work Location`),
+    `Work-Life Balance` = as.factor(`Work-Life Balance`),
+    Churn_factor        = factor(Churn, levels = c(0,1), labels = c("No", "Yes"))
+  )
+
+# Check Churn distribution
+table(data$Churn_factor)
+prop.table(table(data$Churn_factor))
+```
+
+
+```{r plot-churn-rate, fig.width=5, fig.height=4}
+p1 <- data %>%
+  count(Churn_factor) %>%
+  ggplot(aes(x = Churn_factor, y = n, fill = Churn_factor)) +
+  geom_col() +
+  geom_text(aes(label = n), vjust = -0.3) +
+  theme_minimal() +
+  labs(
+    title = "Overall Employee Churn Count",
+    x = "Churn Status",
+    y = "Number of Employees"
+  ) +
+  theme(legend.position = "none")
+
+ggplotly(p1)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r plot-churn-by-dept, fig.width=7, fig.height=5}
+p2 <- data %>%
+  count(Department, Churn_factor) %>%
+  group_by(Department) %>%
+  mutate(prop = n / sum(n)) %>%
+  ggplot(aes(x = Department, y = prop, fill = Churn_factor)) +
+  geom_col(position = "dodge") +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    title = "Churn Proportion by Department",
+    x = "Department",
+    y = "Proportion within Department",
+    fill = "Churn"
+  )
+
+ggplotly(p2)
+```
+
+```{r plot-salary-by-churn, fig.width=6, fig.height=4}
+p3 <- ggplot(data, aes(x = Churn_factor, y = Salary, fill = Churn_factor)) +
+  geom_boxplot(alpha = 0.7, outlier.alpha = 0.3) +
+  theme_minimal() +
+  labs(
+    title = "Salary Distribution by Churn Status",
+    x = "Churn Status",
+    y = "Salary"
+  ) +
+  theme(legend.position = "none")
+
+ggplotly(p3)
+```
+
+```{r plot-experience-by-churn, fig.width=6, fig.height=4}
+p4 <- ggplot(data, aes(x = Churn_factor, y = Tenure, fill = Churn_factor)) +
+  geom_boxplot(alpha = 0.7, outlier.alpha = 0.3) +
+  theme_minimal() +
+  labs(
+    title = "Tenure Distribution by Churn Status",
+    x = "Churn Status",
+    y = "Tenure (Years)"
+  ) +
+  theme(legend.position = "none")
+
+ggplotly(p4)
+
+```
+
+
+```{r plot-satisfaction-by-churn, fig.width=6, fig.height=4}
+p5 <- ggplot(data, aes(x = Churn_factor, y = `Satisfaction Level`, fill = Churn_factor)) +
+  geom_boxplot(alpha = 0.7, outlier.alpha = 0.3) +
+  theme_minimal() +
+  labs(
+    title = "Job Satisfaction by Churn Status",
+    x = "Churn Status",
+    y = "Job Satisfaction"
+  ) +
+  theme(legend.position = "none")
+
+ggplotly(p5)
+```
+
